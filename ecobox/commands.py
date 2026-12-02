@@ -35,6 +35,8 @@ from ecobox.view import DisplayScope
 
 TELEGRAM = "telegram"
 SLACK = "slack"
+# `tahmin 40` with no target answers for each of these that is above the start.
+DEFAULT_TARGETS = (80.0, 100.0)
 
 # Characters a user may put before a command word; Slack swallows a leading "/" itself, but
 # it is accepted if it arrives, as is "!".
@@ -192,21 +194,26 @@ class CommandHandler:
 
     def _estimate(self, args: str, conversation: Conversation) -> str:
         usage = texts.estimate_usage(conversation.command_prefix)
-        parts = args.split(maxsplit=2)
-        try:
-            start, target = (float(re.sub(r"[%\s]", "", p).replace(",", ".")) for p in parts[:2])
-        except ValueError:
+        parts = args.split()
+        percents: list[float] = []
+        while parts and len(percents) < 2 and (pct := _percent(parts[0])) is not None:
+            percents.append(pct)
+            parts.pop(0)
+        if not percents:
             return usage
-        if len(parts) < 2 or not 0 <= start < target <= 100:
+        start = percents[0]
+        targets = percents[1:] or [t for t in DEFAULT_TARGETS if t > start]
+        if not targets or not all(0 <= start < t <= 100 for t in targets):
             return usage
-        term = parts[2] if len(parts) > 2 else None
+        term = " ".join(parts) or None
         entry = self._pick_connector(term)
         if entry is None:
             return self._unknown_location(term)
         now = self._clock.now()
-        estimate = self._estimator.estimate(start, target, now, entry.power_kw,
-                                            self._storage.current_tariff(entry.connector_id))
-        return texts.estimate_text(estimate, now)
+        tariff = self._storage.current_tariff(entry.connector_id)
+        estimates = [self._estimator.estimate(start, t, now, entry.power_kw, tariff)
+                     for t in targets]
+        return texts.estimates_text(estimates, now)
 
     def _pick_connector(self, term: str | None) -> CatalogEntry | None:
         entries = self._scope.selection(term).apply(self._storage.catalog())
@@ -219,6 +226,14 @@ class CommandHandler:
         if not self._scope.selection().apply(self._storage.catalog()):
             return texts.NO_CATALOG
         return texts.unknown_location(term, self._scope.location_terms())
+
+
+def _percent(word: str) -> float | None:
+    """'%38', '38', '38,5' -> 38.0 / 38.5; anything else (a location word) -> None."""
+    try:
+        return float(re.sub(r"[%\s]", "", word).replace(",", "."))
+    except ValueError:
+        return None
 
 
 def _with_footer(images: list[Image], footer: str) -> tuple[Image, ...]:

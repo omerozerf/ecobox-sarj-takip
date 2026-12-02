@@ -185,7 +185,7 @@ class HelpTextTest(unittest.TestCase):
             "/istatistik [konum] – şimdi gidersem boş bulur muyum",
             "/analiz [konum] – geçmiş: ne zaman boş, kaç saat kalıyorlar",
             "/grafik [tür] – resimli özet (harita, saat, zaman, sure, site)",
-            "/tahmin 20 80 – süre, bitiş saati, ücret",
+            "/tahmin 40 – %80 ve %100 için süre, saat, ücret",
             "/yardim – bu liste",
             "",
             "Konum yazman da yeter, ör. ego"]))

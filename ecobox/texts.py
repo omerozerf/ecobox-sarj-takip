@@ -56,7 +56,7 @@ COMMANDS = (
     ("istatistik", "[konum]", "şimdi gidersem boş bulur muyum"),
     ("analiz", "[konum]", "geçmiş: ne zaman boş, kaç saat kalıyorlar"),
     ("grafik", "[tür]", "resimli özet ({kinds})"),
-    ("tahmin", "20 80", "süre, bitiş saati, ücret"),
+    ("tahmin", "40", "%80 ve %100 için süre, saat, ücret"),
     ("yardim", "", "bu liste"),
 )
 CHART_KINDS = "harita, saat, zaman, sure, site"
@@ -231,8 +231,8 @@ def unknown_command(prefix: str) -> str:
 
 
 def estimate_usage(prefix: str) -> str:
-    return (f"Kullanım: {prefix}tahmin <başlangıç %> <hedef %> [konum]\n"
-            f"ör. {prefix}tahmin 20 80")
+    return (f"Kullanım: {prefix}tahmin <şu anki %> [hedef %] [konum]\n"
+            f"ör. {prefix}tahmin 40 (hedef yazmazsan %80 ve %100)")
 
 
 def subscribed_text(label: str | None, free_names: list[str]) -> str:
@@ -513,7 +513,7 @@ def _finish_text(finish_at: datetime, now: datetime) -> str:
     return f"{_day_word(finish_at, now)} {clock_text(finish_at)}{_locative(finish_at)} hazır"
 
 
-def estimate_text(estimate: ChargeEstimate, now: datetime) -> str:
+def _estimate_lines(estimate: ChargeEstimate, now: datetime) -> list[str]:
     lines = [f"🔋 %{estimate.start_pct:g} → %{estimate.target_pct:g}",
              f"⏱ {duration_text(estimate.duration)} · {_finish_text(estimate.finish_at, now)}"]
     if estimate.cost is None:
@@ -528,12 +528,30 @@ def estimate_text(estimate: ChargeEstimate, now: datetime) -> str:
         fee = f"{decimal(idle.per_minute)} TL/dk"
         lines.append(f"Gece işgaliye yok; sonrası {fee}" if idle.night_free
                      else f"Geç kalırsan {fee} işgaliye")
-    # The tariff's servicePrice has no unit in the API. When it equals the idle fee the line
-    # above already explains it; otherwise it is reported as not included.
+    return lines
+
+
+def _service_note(estimate: ChargeEstimate) -> list[str]:
+    """The tariff's servicePrice has no unit in the API. When it equals the idle fee the idle
+    lines already explain it; otherwise it is reported as not included."""
+    idle = estimate.idle
     if estimate.service_price and (idle is None or estimate.service_price != idle.per_minute):
-        lines.append(f"Not: {decimal(estimate.service_price)} "
-                     f"{currency_text(estimate.currency)} hizmet bedeli dahil değil.")
-    return "\n".join(lines)
+        return [f"Not: {decimal(estimate.service_price)} "
+                f"{currency_text(estimate.currency)} hizmet bedeli dahil değil."]
+    return []
+
+
+def estimate_text(estimate: ChargeEstimate, now: datetime) -> str:
+    return "\n".join(_estimate_lines(estimate, now) + _service_note(estimate))
+
+
+def estimates_text(estimates: list[ChargeEstimate], now: datetime) -> str:
+    """One block per target, blank line between; the tariff note once, at the end. A single
+    target reads exactly like `estimate_text`."""
+    if len(estimates) == 1:
+        return estimate_text(estimates[0], now)
+    blocks = ["\n".join(_estimate_lines(e, now)) for e in estimates]
+    return "\n\n".join(blocks + ["\n".join(_service_note(estimates[-1]))]).rstrip()
 
 
 # ----- uzak kaynaktan içe aktarma ----------------------------------------------------------

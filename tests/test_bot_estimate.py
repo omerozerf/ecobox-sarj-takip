@@ -208,8 +208,24 @@ class BotTest(unittest.TestCase):
                                "💰 ~530 TL\n"
                                "⚡ 57 kWh, 10,6 kW ile\n"
                                "Not: 2 TL hizmet bedeli dahil değil.")
-        [(_, usage)] = self.ask("/tahmin 80")
-        self.assertIn("Kullanım", usage)
+        for wrong in ("/tahmin 100", "/tahmin ego", "/tahmin 80 20", "/tahmin"):
+            [(_, usage)] = self.ask(wrong)
+            self.assertIn("Kullanım", usage, wrong)
+
+    def test_estimate_with_start_only_answers_for_80_and_100(self):
+        self.make()
+        [(_, text)] = self.ask("/tahmin 38")
+        blocks = text.split("\n\n")
+        self.assertEqual([b.split("\n")[0] for b in blocks[:2]],
+                         ["🔋 %38 → %80", "🔋 %38 → %100"])
+        self.assertEqual(blocks[2], "Not: 2 TL hizmet bedeli dahil değil.")
+        self.assertEqual(text.count("Not:"), 1)
+
+    def test_estimate_with_start_only_above_80_answers_for_100(self):
+        self.make()
+        [(_, text)] = self.ask("/tahmin %85 ego")
+        self.assertTrue(text.startswith("🔋 %85 → %100\n"))
+        self.assertNotIn("→ %80", text)
 
     def test_stats_command_states_observation_counts(self):
         self.make()

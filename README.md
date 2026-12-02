@@ -134,7 +134,7 @@ Bot yalnızca bu chat id'ye hizmet verir; başka sohbetlere "özel kullanım" de
 yazılmaz.
 
 Komutlar: `/durum [konum]`, `/haberver [konum]`, `/iptal`, `/istatistik [konum]`,
-`/analiz [konum]`, `/grafik [tür] [konum]`, `/tahmin <başlangıç %> <hedef %> [konum]`, `/yardim`.
+`/analiz [konum]`, `/grafik [tür] [konum]`, `/tahmin <şu anki %> [hedef %] [konum]` (hedef yoksa %80 ve %100), `/yardim`.
 Bot açılınca bu komutları Telegram'ın "/" menüsüne de yazar (`setMyCommands`; olmazsa bot yine
 çalışır). Komut yazmadan bir konum adı yazmak (`ego`, `f blok boş mu`) `durum <konum>` sayılır;
 tanınmayan başka bir mesaja kısa bir "tanımıyorum" cevabı gelir. Bilinmeyen bir konuma cevap,
@@ -177,7 +177,7 @@ tarafı durur. `.env`'de kullanılmayan bir ad seçip servisi yeniden başlatın
 
 **Slack'te komutlar başına `/` koymadan yazılır**, çünkü Slack `/` ile başlayan her mesajı kendi
 slash komutu sanıp yutar: `durum`, `haberver ego`, `haberver f blok`, `iptal`,
-`istatistik f blok`, `analiz`, `grafik saat ego`, `tahmin 20 80`, `yardim` (ya da `yardım`). Büyük/küçük harf fark etmez;
+`istatistik f blok`, `analiz`, `grafik saat ego`, `tahmin 40`, `yardim` (ya da `yardım`). Büyük/küçük harf fark etmez;
 başına `!` koyarsanız da çalışır. Kanalda yalnızca `SLACK_USER_ID`'nin yazdıkları cevaplanır.
 
 Abonelikler yapıldıkları yere bağlıdır: Slack'te `haberver` derseniz bildirim Slack'e,

@@ -67,12 +67,12 @@ class SlackCommandsTest(unittest.TestCase):
             help_text = self.commands.reply(text, self.chat).text
             self.assertIn("\ndurum [konum] – ", help_text)
             self.assertIn("haberver ego", help_text)
-            self.assertIn("tahmin 20 80", help_text)
+            self.assertIn("tahmin 40", help_text)
             self.assertNotIn("/", help_text.replace("/çıkarma", ""))
 
     def test_unknown_command_and_usage_use_plain_words(self):
         self.assertIn("\nKomutlar için: yardim\n", self.ask("merhaba"))
-        self.assertIn("ör. tahmin 20 80", self.ask("tahmin 80"))
+        self.assertIn("ör. tahmin 40", self.ask("tahmin 100"))
 
     def ask(self, text: str) -> str:
         return self.commands.reply(text, self.chat).text
