@@ -79,6 +79,11 @@ Servis oturum açıldığında başlar ve çökerse yeniden başlatılır. Logla
 `/opt/homebrew/bin/python3` ile. `.venv`'i sonradan kurduysanız `install_launchd.sh`'ı yeniden
 çalıştırın; servis kodu yalnızca açılışta yüklediği için kod değişiklikleri de yeniden
 başlatınca devreye girer.
+**API kesintisi:** bir ankette kayıtlı prizlerin en az %80'i birden offline görünürse (en az 40
+priz kayıttayken) bu bir API kesintisidir, priz durumu değil: örnek yazılmaz, `poll_log`'a
+`outage: …` hatası düşer ve o an gözlenmemiş sayılır (`ecobox/outage.py`). GitHub görüntüleri de
+aynı kurala uyar. Böylece kesinti bitince sahte "boşaldı" bildirimi gitmez.
+
 Mac uyurken kayıt olmaz; bu boşluklar veritabanında işaretlenir ve zamanlama istatistiklerine
 katılmaz (aşağıya bakın). Boşlukları GitHub'daki ikinci kaydedici doldurabilir (sonraki bölüm).
 

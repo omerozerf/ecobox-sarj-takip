@@ -8,6 +8,7 @@ from typing import Callable
 
 from ecobox.api import EcoboxApi
 from ecobox.clock import Clock
+from ecobox.outage import OutageError, describe, is_outage
 from ecobox.records import Gap, Transition
 from ecobox.scope import ScopeFilter
 from ecobox.sequence import step
@@ -71,6 +72,14 @@ class Recorder:
             raise
 
         in_scope = {entry.connector_id for entry in self._storage.catalog()}
+        observed = [SampleWrite(status, normalise(status.availability,
+                                                  status.is_under_maintenance,
+                                                  status.charging_state))
+                    for status in statuses if status.connector_id in in_scope]
+        states = [s.state for s in observed]
+        if is_outage(states):
+            self._storage.log_failure(ts, "status", describe(states), _elapsed_ms(started))
+            raise OutageError(describe(states))
         samples: list[SampleWrite] = []
         transitions: list[Transition] = []
         gaps: list[Gap] = []
@@ -78,14 +87,11 @@ class Recorder:
         # may insert older samples in between, which would leave this poll's priors stale.
         with self._storage.transaction():
             previous = self._storage.latest_samples()
-            for status in statuses:
-                if status.connector_id not in in_scope:
-                    continue
-                state = normalise(status.availability, status.is_under_maintenance,
-                                  status.charging_state)
-                samples.append(SampleWrite(status, state))
+            for sample in observed:
+                status = sample.status
+                samples.append(sample)
                 transition, gap = step(status.connector_id, previous.get(status.connector_id),
-                                       ts, state, self._gap_threshold)
+                                       ts, sample.state, self._gap_threshold)
                 if transition is not None:
                     transitions.append(transition)
                 if gap is not None:

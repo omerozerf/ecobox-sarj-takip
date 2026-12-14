@@ -77,10 +77,11 @@ def snapshot_times() -> list[datetime]:
 
 
 def raw_rows(ts: datetime) -> list[dict]:
-    """Every fixture connector, Hacettepe scripted by the office pattern, the rest offline;
+    """Every fixture connector, Hacettepe scripted by the office pattern, the rest free (a
+    response with the other sites offline would read as an API outage), DC 2 offline;
     DC 1 is never in the response."""
-    states = office_states(ts)
-    return [dict(row, availability=AVAILABILITY[states.get(row["connectorId"], "offline")],
+    states = {DC_2: "offline", **office_states(ts)}
+    return [dict(row, availability=AVAILABILITY[states.get(row["connectorId"], "available")],
                  connectorChargingState=None, isUnderMaintenance=False)
             for row in load_fixture("connector_status.json")["result"]
             if row["connectorId"] != DC_1]

@@ -17,7 +17,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest import mock
 
-from helpers import AVAILABILITY, EGO, GAP_S, POLL_S, World, load_fixture
+from helpers import AVAILABILITY, EGO, EVERYTHING, GAP_S, POLL_S, World, load_fixture
 
 from ecobox import cli, snapshot
 from ecobox.api import HttpEcoboxApi
@@ -281,6 +281,35 @@ class SnapshotShapeTest(ImportCase):
             self.directory)
         self.assertTrue(result.catalog_empty)
         self.assertIsNone(empty.get_state(CURSOR_KEY))
+
+
+class OutageSnapshotTest(ImportCase):
+    def _world(self) -> World:
+        world = World(at(6), record=EVERYTHING)
+        self.addCleanup(world.storage.close)
+        return world
+
+    def test_outage_snapshot_is_skipped_and_its_neighbours_are_used(self):
+        for ts in every(at(7), at(8), POLL_S):
+            self.world.clock.current = ts
+            self.world.poll({}, default="available")
+        hole = every(at(8, 30), at(8, 50), SNAP_S)  # 08:30, 08:35 … 08:45
+        outage_at = hole[1]
+
+        everyone = {row["connectorId"]: "available"
+                    for row in load_fixture("connector_status.json")["result"]}
+
+        def script(ts):
+            return {} if ts == outage_at else everyone
+
+        self.snapshots(hole, script)
+        result = self.run_import(at(12))
+        self.assertEqual(result.skipped_outage, 1)
+        self.assertEqual(result.used, len(hole) - 1)
+        self.assertNotIn(outage_at, self.world.storage.ok_poll_times(POLL_SNAPSHOT))
+        offline = [t for t in self.world.storage.transitions(set(EGO))
+                   if t.new_state == "offline" and t.ts > at(8)]
+        self.assertEqual(offline, [])
 
 
 class SourceAndCoverageTest(ImportCase):
