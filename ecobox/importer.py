@@ -41,7 +41,6 @@ from pathlib import Path
 
 from ecobox.clock import Clock, from_db, to_db
 from ecobox.models import ConnectorStatus
-from ecobox.outage import is_outage
 from ecobox.records import CatalogEntry
 from ecobox.sequence import replay
 from ecobox.snapshot import RawRow, read_snapshots
@@ -63,8 +62,6 @@ class ImportResult:
     """A local poll was close enough: the Mac saw this moment itself."""
     skipped_imported: int = 0
     skipped_empty: int = 0
-    skipped_outage: int = 0
-    """Nearly every socket offline at once: an API outage, not an observation."""
     """No row for a connector in the local catalog."""
     deferred: int = 0
     """Too recent to settle; read again next run."""
@@ -124,12 +121,10 @@ class SnapshotImporter:
                     result.skipped_local += 1
                 else:
                     snapshot = _snapshot(ts, rows, catalog, result.unknown_connectors)
-                    if not snapshot.samples:
-                        result.skipped_empty += 1
-                    elif is_outage([s.state for s in snapshot.samples]):
-                        result.skipped_outage += 1
-                    else:
+                    if snapshot.samples:
                         batch.append(snapshot)
+                    else:
+                        result.skipped_empty += 1
             if settled is not None:
                 self._commit(batch, settled)
                 for snapshot in batch:
@@ -215,7 +210,7 @@ class SnapshotImportJob:
                 log.exception("snapshot watcher crashed")
         result = self._importer.import_from(directory)
         log.info("snapshot import: %d read, %d used (%d samples), %d local, %d already, "
-                 "%d empty, %d outage, %d deferred, %d unknown connectors", result.read,
-                 result.used, result.samples, result.skipped_local, result.skipped_imported,
-                 result.skipped_empty, result.skipped_outage, result.deferred, len(result.unknown_connectors))
+                 "%d empty, %d deferred, %d unknown connectors", result.read, result.used,
+                 result.samples, result.skipped_local, result.skipped_imported,
+                 result.skipped_empty, result.deferred, len(result.unknown_connectors))
         return result

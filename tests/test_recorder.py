@@ -5,7 +5,6 @@ from datetime import timedelta
 
 from helpers import EGO, EVERYTHING, GAP_S, POLL_S, World
 
-from ecobox.outage import OutageError
 
 from ecobox.stats import Selection, Statistics
 
@@ -52,27 +51,53 @@ class RecorderTest(unittest.TestCase):
             self.world.poll()
         self.assertEqual(self.world.storage.poll_counts(), (0, 1))
 
-    def test_outage_poll_writes_no_samples_and_no_transitions(self):
+    def _outage_world(self):
         w = World(record=EVERYTHING)
         self.addCleanup(w.storage.close)
         heard = []
         w.recorder.add_listener(heard.extend)
-        normal = {cid: "available" for cid in EGO}
-        w.poll(normal, default="charging")
+        return w, heard
+
+    def test_outage_is_stored_but_not_announced(self):
+        w, heard = self._outage_world()
+        w.poll({EGO[0]: "available"}, default="charging")
         w.clock.advance(POLL_S)
         heard.clear()
-        before = w.storage.poll_counts()
-        with self.assertRaises(OutageError):
-            w.poll({}, default="offline")
-        self.assertEqual(w.storage.poll_counts(), (before[0], before[1] + 1))
-        error = w.storage._conn.execute(
-            "SELECT error FROM poll_log WHERE ok=0 ORDER BY id DESC LIMIT 1").fetchone()[0]
-        self.assertTrue(error.startswith("outage: 168/168 offline"), error)
-        self.assertEqual(len(w.storage.samples({EGO[0]})), 1)
-        w.clock.advance(POLL_S)
-        result = w.poll(normal, default="charging")
-        self.assertEqual(result.transitions, [])
+        result = w.poll({}, default="offline")
+        self.assertTrue(result.outage)
+        self.assertEqual(result.sample_count, 168)
+        self.assertEqual(len(result.transitions), 168)
         self.assertEqual(heard, [])
+        self.assertEqual(w.storage.poll_counts(), (2, 0))
+
+    def test_poll_after_outage_announces_changes_against_the_state_before_it(self):
+        w, heard = self._outage_world()
+        w.poll({EGO[0]: "available", EGO[1]: "charging"}, default="charging")
+        for _ in range(3):  # a three-poll outage
+            w.clock.advance(POLL_S)
+            w.poll({}, default="offline")
+        w.clock.advance(POLL_S)
+        heard.clear()
+        # Ego 1 was free before and after: not "freed". Ego 2 really freed meanwhile.
+        w.poll({EGO[0]: "available", EGO[1]: "available"}, default="charging")
+        self.assertEqual([(t.connector_id, t.prev_state, t.new_state) for t in heard],
+                         [(EGO[1], "charging", "available")])
+        # the stored history keeps what the API said
+        stored = [t for t in w.storage.transitions({EGO[0]}) if t.prev_state == "offline"]
+        self.assertEqual(len(stored), 1)
+
+    def test_announcing_returns_to_normal_after_the_first_poll(self):
+        w, heard = self._outage_world()
+        w.poll({EGO[0]: "charging"}, default="charging")
+        w.clock.advance(POLL_S)
+        w.poll({}, default="offline")
+        w.clock.advance(POLL_S)
+        w.poll({EGO[0]: "charging"}, default="charging")
+        w.clock.advance(POLL_S)
+        heard.clear()
+        w.poll({EGO[0]: "available"}, default="charging")
+        self.assertEqual([(t.prev_state, t.new_state) for t in heard],
+                         [("charging", "available")])
 
     def test_missing_connector_is_reported_not_sampled(self):
         w = self.world

@@ -580,8 +580,7 @@ def snapshot_import_text(result: ImportResult, local: Coverage, remote: Coverage
         f"📥 GitHub görüntüleri: {result.read} okundu, {result.used} kullanıldı "
         f"({result.samples} örnek)",
         f"Atlanan: {result.skipped_local} yerel kayıt varken, "
-        f"{result.skipped_imported} zaten alınmış, {result.skipped_empty} kayıtlı priz içermiyor, "
-        f"{result.skipped_outage} API kesintisi; "
+        f"{result.skipped_imported} zaten alınmış, {result.skipped_empty} kayıtlı priz içermiyor; "
         f"{result.deferred} henüz çok yeni (sonraki çalıştırmada)",
     ]
     if result.first_used is not None:
