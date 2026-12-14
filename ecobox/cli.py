@@ -135,7 +135,7 @@ def _commands(config: Config, storage: Storage, clock: SystemClock,
 
 
 def _statistics(config: Config, storage: Storage) -> Statistics:
-    return Statistics(storage, config.gap_threshold_s)
+    return Statistics(storage, config.gap_threshold_s, config.blip_max_s)
 
 
 def _snapshot_job(config: Config, storage: Storage, clock: SystemClock, source: SnapshotSource,
@@ -318,7 +318,7 @@ def cmd_site_data(args, config: Config, storage: Storage) -> int:
     """`storage` is the throwaway in-memory database `main` opens for this command."""
     builder = SiteDataBuilder(HttpEcoboxApi(config.http_timeout_s), storage, SystemClock(),
                               config.scope_terms, config.poll_interval_s, config.gap_threshold_s,
-                              primary_terms=config.primary_terms)
+                              primary_terms=config.primary_terms, blip_max_s=config.blip_max_s)
     data = builder.build(Path(args.snapshots), args.snapshot_base_url)
     size = site_data.write(data, Path(args.out))
     print(f"{args.out}: {size} bayt · {len(data['sockets'])} priz · "

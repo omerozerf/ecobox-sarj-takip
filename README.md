@@ -27,6 +27,12 @@ Slack token'ı olmadan da kaydedici çalışır; veri toplamaya bot hazır olmad
 bitip takılı mı duruyor ayırt etmez; enerji ya da araç bilgisi de vermez. Bu yüzden bir aracın
 süresi her yerde **prizde kalma süresi** diye geçer, şarj süresi değil.
 
+**Kısa kesintiler:** API bir prizi ara sıra bir iki ölçümlük offline ya da arızalı gösterir; araç
+bu sırada prizde kalır. Öncesi ve sonrası aynı durumda olan, iki ucu da boşluksuz gözlenmiş ve en
+fazla `ECOBOX_BLIP_MAX_S` (varsayılan 12 dk) süren böyle bir kayıt analizde yok sayılır: prizde
+kalmayı ikiye bölmez, dönüş yeni takma sayılmaz (`ecobox/blips.py`). Veritabanındaki geçişler
+olduğu gibi kalır.
+
 ## Başlangıç
 
 ```bash

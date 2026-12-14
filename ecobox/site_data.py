@@ -395,7 +395,8 @@ class SiteDataBuilder:
 
     def __init__(self, api: EcoboxApi, storage: Storage, clock: Clock,
                  scope_terms: tuple[str, ...], poll_interval_s: float, gap_threshold_s: float,
-                 thresholds: Thresholds = Thresholds(), primary_terms: tuple[str, ...] = ()):
+                 thresholds: Thresholds = Thresholds(), primary_terms: tuple[str, ...] = (),
+                 blip_max_s: float = 720.0):
         self._api = api
         self._storage = storage
         self._clock = clock
@@ -404,10 +405,11 @@ class SiteDataBuilder:
         self._gap_threshold_s = gap_threshold_s
         self._t = thresholds
         self._primary_terms = primary_terms
+        self._blip_max_s = blip_max_s
 
     def build(self, snapshots: Path, snapshot_base_url: str) -> dict[str, Any]:
         imported = self._load(snapshots)
-        statistics = Statistics(self._storage, self._gap_threshold_s)
+        statistics = Statistics(self._storage, self._gap_threshold_s, self._blip_max_s)
         scope = DisplayScope(self._storage, self._scope_terms)
         now = self._clock.now()
         since = now - self._t.analysis_window

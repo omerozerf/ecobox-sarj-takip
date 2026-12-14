@@ -213,5 +213,40 @@ class TimezoneTest(unittest.TestCase):
         self.assertEqual(local_bucket(datetime(2026, 7, 6, 21, 30, tzinfo=UTC)), (1, 0))
 
 
+
+class OfflineBlipTest(unittest.TestCase):
+    """A two-poll offline blip inside a stay neither splits it nor counts as a plug-in."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.world = World(MONDAY_0700_LOCAL)
+
+        def blip(ts):
+            minute = local_parts(ts)[1]
+            states = {cid: "available" for cid in EGO}
+            if 8 * 60 <= minute < 11 * 60:
+                states[A] = "offline" if 9 * 60 <= minute < 9 * 60 + 6 else "charging"
+            return states
+
+        cls.world.run(MONDAY_0700_LOCAL + timedelta(hours=5), blip)
+        cls.stats = Statistics(cls.world.storage, GAP_S)
+        cls.ego = Selection(location_term="Ego")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.world.storage.close()
+
+    def test_blip_does_not_split_the_stay(self):
+        durations = self.stats.durations(self.ego)
+        self.assertEqual(durations.count, 1)
+        self.assertEqual(durations.median_min, 180)
+
+    def test_blip_is_not_a_plug_in(self):
+        history = self.stats.history(self.ego)
+        [profile] = [p for p in history.profiles if p.entry.connector_id == A]
+        self.assertEqual(profile.plug_ins, 1)
+        self.assertEqual(history.plug_in.count, 1)
+
+
 if __name__ == "__main__":
     unittest.main()

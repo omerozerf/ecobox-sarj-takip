@@ -3,6 +3,7 @@ from datetime import UTC, datetime, timedelta
 
 import helpers  # noqa: F401  (path setup + network guard)
 
+from ecobox.blips import absorb_blips
 from ecobox.records import Gap, Transition
 from ecobox.sessions import derive_sessions
 
@@ -55,6 +56,17 @@ class SessionTest(unittest.TestCase):
         self.assertTrue(by_start[("a", at(300))].contains_gap)
         self.assertTrue(by_start[("b", at(500))].is_clean)
         self.assertEqual(sum(s.is_clean for s in sessions), 1)
+
+    def test_absorbed_offline_blip_keeps_one_clean_session(self):
+        sessions = derive_sessions(absorb_blips([
+            tr(0, "available", "charging"),
+            tr(60, "charging", "offline"),
+            tr(66, "offline", "charging"),
+            tr(180, "charging", "available"),
+        ], timedelta(minutes=12)), [])
+        self.assertEqual(len(sessions), 1)
+        self.assertTrue(sessions[0].is_clean)
+        self.assertEqual(sessions[0].duration, timedelta(minutes=180))
 
 
 if __name__ == "__main__":

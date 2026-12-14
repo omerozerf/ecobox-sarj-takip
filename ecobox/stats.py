@@ -12,6 +12,7 @@ from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from functools import cached_property
 
+from ecobox.blips import absorb_blips
 from ecobox.clock import local_bucket, to_local
 from ecobox.records import CatalogEntry, Gap, Sample, Transition
 from ecobox.scope import ScopeFilter, fold
@@ -256,9 +257,10 @@ def wait_until_free(polls: list[PollView], now: datetime, gap_threshold: timedel
 class Statistics:
     """Reads the history from storage and answers the questions above."""
 
-    def __init__(self, storage: Storage, gap_threshold_s: float):
+    def __init__(self, storage: Storage, gap_threshold_s: float, blip_max_s: float = 720.0):
         self._storage = storage
         self._gap_threshold = timedelta(seconds=gap_threshold_s)
+        self._blip_max = timedelta(seconds=blip_max_s)
 
     def entries(self, selection: Selection) -> list[CatalogEntry]:
         return selection.apply(self._storage.catalog())
@@ -267,8 +269,9 @@ class Statistics:
         return {e.connector_id for e in self.entries(selection)}
 
     def _transitions(self, selection: Selection) -> list[Transition]:
-        return self._storage.transitions(self._ids(selection), selection.since,
-                                         selection.until)
+        """Recorded transitions with short offline/faulted blips absorbed (`ecobox.blips`)."""
+        return absorb_blips(self._storage.transitions(self._ids(selection), selection.since,
+                                                      selection.until), self._blip_max)
 
     def _samples(self, ids: set[str], selection: Selection) -> list[Sample]:
         return self._storage.samples(ids, selection.since, selection.until)
@@ -306,8 +309,7 @@ class Statistics:
         return History(
             entries=tuple(entries),
             samples=tuple(self._samples(ids, selection)),
-            transitions=tuple(self._storage.transitions(ids, selection.since,
-                                                        selection.until)),
+            transitions=tuple(self._transitions(selection)),
             gaps=tuple(self._storage.gaps(ids, selection.since, selection.until)),
             gap_threshold=self._gap_threshold)
 
