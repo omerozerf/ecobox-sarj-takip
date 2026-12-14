@@ -134,6 +134,19 @@ def _commands(config: Config, storage: Storage, clock: SystemClock,
                           analysis.scope, analysis.insights, analysis.charts)
 
 
+RECORDER_RETRY_S = 15
+"""First retry after a failed status poll. Doubling from here keeps two failures in a row
+(a Mac waking up without DNS yet) well inside the gap threshold."""
+
+
+def recorder_backoff(config: Config) -> Backoff:
+    return Backoff(RECORDER_RETRY_S, config.poll_interval_s)
+
+
+def bot_backoff(config: Config) -> Backoff:
+    return Backoff(5, config.bot_backoff_cap_s)
+
+
 def _statistics(config: Config, storage: Storage) -> Statistics:
     return Statistics(storage, config.gap_threshold_s, config.blip_max_s)
 
@@ -185,7 +198,7 @@ def cmd_run(_args, config: Config, storage: Storage) -> int:
                                            lambda: config.telegram_chat_id))
         front_ends["telegram"] = BotLoop(
             telegram, TelegramBot(telegram, commands, config.telegram_chat_id),
-            Backoff(5, config.backoff_cap_s))
+            bot_backoff(config))
     if config.slack_enabled:
         slack = HttpSlackClient(config.slack_token, config.http_timeout_s)
         outboxes[SLACK] = SlackOutbox(slack)
@@ -194,7 +207,7 @@ def cmd_run(_args, config: Config, storage: Storage) -> int:
         front_ends["slack"] = SlackLoop(
             SlackBot(slack, commands, storage, clock, config.slack_user_id,
                      config.slack_channel_name),
-            config.slack_poll_interval_s, Backoff(5, config.backoff_cap_s))
+            config.slack_poll_interval_s, bot_backoff(config))
     elif config.slack_token:
         log.error("SLACK_BOT_TOKEN is set but SLACK_USER_ID is empty: Slack is not started")
     recorder.add_listener(SubscriptionNotifier(storage, analysis.scope, outboxes).on_transitions)
@@ -216,7 +229,7 @@ def cmd_run(_args, config: Config, storage: Storage) -> int:
                                                      config.snapshot_import_interval_s)
     loop = RecorderLoop(recorder, storage, clock, config.poll_interval_s,
                         config.station_refresh_s,
-                        Backoff(config.poll_interval_s, config.backoff_cap_s))
+                        recorder_backoff(config))
     run_service(loop, front_ends)
     return 0
 

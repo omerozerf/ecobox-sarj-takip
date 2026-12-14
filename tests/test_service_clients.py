@@ -11,10 +11,33 @@ from unittest import mock
 from helpers import FIXTURES, GAP_S, POLL_S, FakeTelegram, World, message
 
 from ecobox.api import HttpEcoboxApi
-from ecobox.cli import build_parser
+from ecobox.cli import bot_backoff, build_parser, recorder_backoff
 from ecobox.config import Config
 from ecobox.service import Backoff, BotLoop, RecorderLoop
 from ecobox.telegram import HttpTelegramClient, TelegramError
+
+
+class ServiceBackoffTest(unittest.TestCase):
+    def test_recorder_retries_within_gap_threshold(self):
+        config = Config(db_path=Path("unused"))
+        backoff = recorder_backoff(config)
+        self.assertLess(backoff.failure() + backoff.failure(), config.gap_threshold_s)
+
+    def test_recorder_never_waits_longer_than_one_poll(self):
+        config = Config(db_path=Path("unused"))
+        backoff = recorder_backoff(config)
+        self.assertEqual([backoff.failure() for _ in range(6)][-1], config.poll_interval_s)
+
+    def test_bot_backoff_is_capped_at_a_minute(self):
+        backoff = bot_backoff(Config(db_path=Path("unused")))
+        self.assertEqual([backoff.failure() for _ in range(10)][-1], 60)
+
+    def test_bot_cap_comes_from_env_and_ignores_the_old_key(self):
+        config = Config.load(env_file=Path("/nonexistent"),
+                             environ={"ECOBOX_BACKOFF_CAP_S": "900",
+                                      "ECOBOX_BOT_BACKOFF_CAP_S": "30"})
+        backoff = bot_backoff(config)
+        self.assertEqual([backoff.failure() for _ in range(10)][-1], 30)
 
 
 class BackoffTest(unittest.TestCase):

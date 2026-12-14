@@ -32,7 +32,9 @@ class Config:
     gap_factor: float = 2.5
     station_refresh_s: int = 24 * 3600
     http_timeout_s: float = 20.0
-    backoff_cap_s: int = 15 * 60
+    bot_backoff_cap_s: int = 60
+    """Longest wait between Telegram/Slack retries: once the network is back the bot answers
+    within a minute. The recorder's own retries are capped at one poll interval."""
     blip_max_s: float = 720.0
     """A socket's offline/faulted spell at most this long between two equal states is read as
     an API blip, not an end of the stay (`ecobox.blips`)."""
@@ -111,7 +113,7 @@ class Config:
             gap_factor=float(get("ECOBOX_GAP_FACTOR") or cls.gap_factor),
             station_refresh_s=int(get("ECOBOX_STATION_REFRESH_S") or cls.station_refresh_s),
             http_timeout_s=float(get("ECOBOX_HTTP_TIMEOUT_S") or cls.http_timeout_s),
-            backoff_cap_s=int(get("ECOBOX_BACKOFF_CAP_S") or cls.backoff_cap_s),
+            bot_backoff_cap_s=int(get("ECOBOX_BOT_BACKOFF_CAP_S") or cls.bot_backoff_cap_s),
             blip_max_s=float(get("ECOBOX_BLIP_MAX_S") or cls.blip_max_s),
             scope_terms=scope,
             record_scope_terms=record_scope,
