@@ -1,8 +1,10 @@
 """SQLite storage. All timestamps are UTC ISO strings (see clock.to_db)."""
 
 import json
+import logging
 import sqlite3
 import threading
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -13,6 +15,8 @@ from ecobox.clock import from_db, to_db
 from ecobox.models import ChargePoint, ConnectorStatus, Tariff
 from ecobox.records import (CatalogEntry, CurrentStatus, Gap, Sample, Subscription,
                             Transition)
+
+log = logging.getLogger(__name__)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS poll_log (
@@ -104,9 +108,7 @@ CREATE TABLE IF NOT EXISTS samples (
     is_under_maintenance INTEGER,
     extra_json           TEXT,               -- unknown status fields, NULL while there are none
     PRIMARY KEY (connector_id, ts_utc)
-);
-CREATE INDEX IF NOT EXISTS samples_poll ON samples(poll_id);
-CREATE INDEX IF NOT EXISTS samples_ts ON samples(ts_utc);
+) WITHOUT ROWID;                             -- every reader looks samples up by connector
 
 CREATE TABLE IF NOT EXISTS transitions (
     id           INTEGER PRIMARY KEY,
@@ -159,13 +161,40 @@ ADDED_COLUMNS = (
 )
 
 
-def migrate(conn: sqlite3.Connection) -> None:
-    """Bring any earlier schema up to date without touching existing rows."""
+def migrate(conn: sqlite3.Connection) -> bool:
+    """Bring any earlier schema up to date, keeping every row. True when `samples` was rebuilt
+    (the caller then reclaims the freed pages with VACUUM, outside any transaction)."""
     conn.executescript(SCHEMA)
     for table, column, definition in ADDED_COLUMNS:
         existing = {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
         if column not in existing:
             conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
+    return rebuild_samples_without_rowid(conn)
+
+
+SAMPLE_COLUMNS = ("poll_id, connector_id, ts_utc, state, availability, charging_state, "
+                  "charging_state_name, is_under_maintenance, extra_json")
+
+
+def rebuild_samples_without_rowid(conn: sqlite3.Connection) -> bool:
+    """Move a `samples` table created before it was WITHOUT ROWID into the current shape.
+
+    The old table kept every row twice (rowid table plus the primary-key index) and carried two
+    indexes no query used (`samples_poll`, `samples_ts`). Runs inside the caller's transaction;
+    False when the table already has the current shape.
+    """
+    sql = conn.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='samples'"
+                       ).fetchone()[0]
+    if "WITHOUT ROWID" in sql.upper():
+        return False
+    create = SCHEMA[SCHEMA.index("CREATE TABLE IF NOT EXISTS samples ("):]
+    create = create[:create.index(";") + 1]
+    conn.execute(create.replace("IF NOT EXISTS samples (", "samples_rebuilt ("))
+    conn.execute(f"INSERT INTO samples_rebuilt({SAMPLE_COLUMNS}) "
+                 f"SELECT {SAMPLE_COLUMNS} FROM samples")
+    conn.execute("DROP TABLE samples")  # its indexes go with it
+    conn.execute("ALTER TABLE samples_rebuilt RENAME TO samples")
+    return True
 
 
 POLL_STATUS = "status"
@@ -227,8 +256,13 @@ class Storage:
             self._conn.execute("PRAGMA journal_mode = WAL")
         self._lock = threading.RLock()
         self._tx_depth = 0
+        started = time.monotonic()
         with self._lock, self._conn:
-            migrate(self._conn)
+            rebuilt = migrate(self._conn)
+        if rebuilt:
+            self._conn.execute("VACUUM")
+            log.info("samples rebuilt WITHOUT ROWID and database vacuumed in %.1f s",
+                     time.monotonic() - started)
 
     def close(self) -> None:
         with self._lock:
