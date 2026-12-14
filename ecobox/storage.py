@@ -180,8 +180,12 @@ def rebuild_samples_without_rowid(conn: sqlite3.Connection) -> bool:
     """Move a `samples` table created before it was WITHOUT ROWID into the current shape.
 
     The old table kept every row twice (rowid table plus the primary-key index) and carried two
-    indexes no query used (`samples_poll`, `samples_ts`). Runs inside the caller's transaction;
-    False when the table already has the current shape.
+    indexes no query used (`samples_poll`, `samples_ts`). False when the table already has the
+    current shape.
+
+    All or nothing: Python's sqlite3 commits DDL on its own unless a transaction is already
+    open, so the rebuild opens one itself and the caller's `with conn` commits or rolls back
+    every step together. A process killed half-way leaves the old table as it was.
     """
     sql = conn.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='samples'"
                        ).fetchone()[0]
@@ -189,6 +193,9 @@ def rebuild_samples_without_rowid(conn: sqlite3.Connection) -> bool:
         return False
     create = SCHEMA[SCHEMA.index("CREATE TABLE IF NOT EXISTS samples ("):]
     create = create[:create.index(";") + 1]
+    if not conn.in_transaction:
+        conn.execute("BEGIN")
+    conn.execute("DROP TABLE IF EXISTS samples_rebuilt")
     conn.execute(create.replace("IF NOT EXISTS samples (", "samples_rebuilt ("))
     conn.execute(f"INSERT INTO samples_rebuilt({SAMPLE_COLUMNS}) "
                  f"SELECT {SAMPLE_COLUMNS} FROM samples")

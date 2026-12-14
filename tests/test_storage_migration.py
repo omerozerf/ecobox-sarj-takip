@@ -78,6 +78,37 @@ class SamplesRebuildTest(unittest.TestCase):
         self.assertEqual(index_names(conn), set())
         self.assertFalse(rebuild_samples_without_rowid(conn))  # a second open changes nothing
 
+    def test_failed_rebuild_leaves_the_old_table_and_can_be_retried(self):
+        self.old_database()
+        conn = sqlite3.connect(self.path)
+        conn.execute("INSERT INTO samples(poll_id, connector_id, ts_utc, state) "
+                     "VALUES (9, 'a', '2026-11-13T10:06:00Z', 'available')")  # no poll 9
+        conn.commit()
+        conn.close()
+        with self.assertRaises(sqlite3.IntegrityError):
+            Storage(self.path)
+        conn = sqlite3.connect(self.path)
+        tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        self.assertNotIn("samples_rebuilt", tables)
+        self.assertNotIn("WITHOUT ROWID", table_sql(conn, "samples"))
+        self.assertEqual(conn.execute("SELECT COUNT(*) FROM samples").fetchone()[0], 4)
+        conn.execute("DELETE FROM samples WHERE poll_id = 9")
+        conn.commit()
+        conn.close()
+        storage = Storage(self.path)  # fixed data: the next open migrates
+        self.addCleanup(storage.close)
+        self.assertIn("WITHOUT ROWID", table_sql(storage._conn, "samples"))
+
+    def test_leftover_rebuild_table_does_not_block_opening(self):
+        self.old_database()
+        conn = sqlite3.connect(self.path)
+        conn.execute("CREATE TABLE samples_rebuilt (x)")
+        conn.commit()
+        conn.close()
+        storage = Storage(self.path)
+        self.addCleanup(storage.close)
+        self.assertEqual(storage._conn.execute("SELECT COUNT(*) FROM samples").fetchone()[0], 3)
+
     def test_new_database_starts_without_rowid(self):
         storage = Storage(self.path)
         self.addCleanup(storage.close)
