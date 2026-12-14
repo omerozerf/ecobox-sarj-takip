@@ -99,6 +99,25 @@ class RecorderTest(unittest.TestCase):
         self.assertEqual([(t.prev_state, t.new_state) for t in heard],
                          [("charging", "available")])
 
+    def test_current_status_dates_a_stay_from_before_an_absorbed_blip(self):
+        w = self.world
+        plugged = w.clock.now()
+        for state in ["charging"] * 60 + ["offline"] + ["charging"] * 2:
+            w.poll({EGO[0]: state})
+            w.clock.advance(POLL_S)
+        [status] = [s for s in w.storage.current_status({EGO[0]})]
+        self.assertEqual(status.state, "charging")
+        self.assertEqual(status.since, plugged)
+
+    def test_current_status_still_shows_a_blip_in_progress(self):
+        w = self.world
+        for state in ["charging"] * 5 + ["offline"]:
+            w.poll({EGO[0]: state})
+            w.clock.advance(POLL_S)
+        [status] = w.storage.current_status({EGO[0]})
+        self.assertEqual(status.state, "offline")
+        self.assertEqual(status.since, w.clock.now() - timedelta(seconds=POLL_S))
+
     def test_missing_connector_is_reported_not_sampled(self):
         w = self.world
         w.api.statuses = [s for s in w.api.statuses if s.connector_id != EGO[1]]

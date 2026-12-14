@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
+from ecobox.blips import DEFAULT_BLIP_MAX, absorb_blips
 from ecobox.clock import from_db, to_db
 from ecobox.models import ChargePoint, ConnectorStatus, Tariff
 from ecobox.records import (CatalogEntry, CurrentStatus, Gap, Sample, Subscription,
@@ -577,16 +578,28 @@ class Storage:
             if entry.connector_id not in latest:
                 continue
             sampled_at, state = latest[entry.connector_id]
-            with self._lock:
-                row = self._conn.execute(
-                    "SELECT ts_utc, uncertain FROM transitions WHERE connector_id=? "
-                    "ORDER BY ts_utc DESC, id DESC LIMIT 1", (entry.connector_id,)).fetchone()
+            last = self._last_change(entry.connector_id)
             result.append(CurrentStatus(
                 entry=entry, state=state, sampled_at=sampled_at,
-                since=None if row is None else from_db(row[0]),
-                since_uncertain=True if row is None else bool(row[1]),
+                since=None if last is None else last.ts,
+                since_uncertain=True if last is None else last.uncertain,
                 tariff=self.current_tariff(entry.connector_id)))
         return result
+
+    def _last_change(self, connector_id: str) -> Transition | None:
+        """The connector's latest transition once short blips are absorbed, as the analysis
+        reads them (`ecobox.blips`): a stay interrupted by a one-poll offline still dates
+        from its plug-in. Six rows cover two blips back to back."""
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT connector_id, ts_utc, prev_state, new_state, prev_ts_utc, uncertain "
+                "FROM transitions WHERE connector_id=? ORDER BY ts_utc DESC, id DESC LIMIT 6",
+                (connector_id,)).fetchall()
+        recent = [Transition(r[0], from_db(r[1]), r[2], r[3],
+                             None if r[4] is None else from_db(r[4]), bool(r[5]))
+                  for r in reversed(rows)]
+        kept = absorb_blips(recent, DEFAULT_BLIP_MAX)
+        return kept[-1] if kept else (recent[0] if recent else None)
 
     # ----- imported snapshots (writers run inside transaction()) ----------------------
 

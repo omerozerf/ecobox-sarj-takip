@@ -17,6 +17,8 @@ from ecobox.records import Transition
 from ecobox.state import FAULTED, OFFLINE, UNAVAILABLE
 
 BLIP_STATES = frozenset({OFFLINE, FAULTED, UNAVAILABLE})
+DEFAULT_BLIP_MAX = timedelta(seconds=720)
+"""Four polls; `Config.blip_max_s` overrides it for the analysis."""
 
 
 def absorb_blips(transitions: Iterable[Transition], max_blip: timedelta) -> list[Transition]:
