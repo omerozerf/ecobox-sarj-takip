@@ -78,6 +78,13 @@ class SamplesRebuildTest(unittest.TestCase):
         self.assertEqual(index_names(conn), set())
         self.assertFalse(rebuild_samples_without_rowid(conn))  # a second open changes nothing
 
+    def test_rebuild_leaves_no_wal_behind(self):
+        self.old_database()
+        storage = Storage(self.path)
+        self.addCleanup(storage.close)
+        wal = Path(str(self.path) + "-wal")
+        self.assertEqual(wal.stat().st_size if wal.exists() else 0, 0)
+
     def test_failed_rebuild_leaves_the_old_table_and_can_be_retried(self):
         self.old_database()
         conn = sqlite3.connect(self.path)

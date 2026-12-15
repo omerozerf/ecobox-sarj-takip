@@ -269,6 +269,9 @@ class Storage:
             rebuilt = migrate(self._conn)
         if rebuilt:
             self._conn.execute("VACUUM")
+            # In WAL mode VACUUM writes the whole database through the WAL, which keeps its
+            # size until a truncating checkpoint: without one the saving never reaches the disk.
+            self._conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
             log.info("samples rebuilt WITHOUT ROWID and database vacuumed in %.1f s",
                      time.monotonic() - started)
 
