@@ -263,6 +263,11 @@ Herkese açık sayfa: https://omerozerf.github.io/ecobox-sarj-takip/
   `ego,f blok,dc`) kapsam içinde eşleşen prizler öne çıkan taraftır, kalanı (bugün Arge ve
   3. Arge Otopark) "diğer yerleşke" olarak daha soluk gösterilir. Her analiz iki taraf için ayrı
   hesaplanır (`data.json` içindeki `areas`). Değer boş bırakılırsa ayrım kapanır.
+- **Şarjım ne zaman dolar?** Ziyaretçi şu anki yüzdesini yazar, sayfa %80 ve %100 için saati
+  söyler. Süreler botun `tahmin` komutuyla aynı koddan (`ChargeEstimator`) gelir ve `data.json`
+  içindeki `charge` tablosuna yazılır; tarayıcı yalnızca iki değeri çıkarıp yazma anına ekler.
+  Saat yazma anına sabitlenir, sayfa açık kaldıkça ileri kaymaz. Yazılan yüzde hiçbir yere
+  gönderilmez ya da saklanmaz.
 - **Canlı durum** tarayıcıda doğrudan `data` dalındaki günün dosyasından okunur ve üç dakikada
   bir yenilenir. GitHub'ın önbelleği yüzünden birkaç dakika gecikebilir; sayfa okumanın yaşını
   gösterir ve 15 dakikadan eskiyse "son bilinen durum" der.

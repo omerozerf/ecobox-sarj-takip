@@ -351,6 +351,33 @@ h3.first { margin-top: 0; }
 .fee-list li + li { margin-top: var(--s-2); }
 .fee-source { margin-top: var(--s-3); font-size: var(--fs-1); }
 
+/* ----- the visitor's own charge: one field, one row per target ----- */
+.charge-ask { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
+.charge-ask label { font-weight: 600; }
+.charge-field {
+  display: inline-flex; align-items: center; gap: var(--s-1); min-height: 48px; padding: 0 var(--s-3);
+  border: 1px solid var(--border-strong); border-radius: 10px; font-size: var(--fs-4); font-weight: 650;
+}
+.charge-field:focus-within { outline: 3px solid var(--accent); outline-offset: 1px; }
+.charge-field > span { color: var(--muted); }
+.charge-field input {
+  width: 4.5rem; min-height: 46px; padding: 0; border: 0; outline: 0; background: none; color: inherit;
+  font: inherit; font-variant-numeric: tabular-nums;
+}
+.charge-field input::placeholder { color: var(--muted); font-size: var(--fs-2); font-weight: 400; opacity: 1; }
+.charge-rows { margin: var(--s-2) 0 0; }
+.charge-row { display: grid; grid-template-columns: 4rem minmax(0, 1fr) auto; align-items: baseline; min-height: 3.25rem; padding: var(--s-3) 0; font-variant-numeric: tabular-nums; }
+.charge-row + .charge-row { border-top: 1px solid var(--hairline); }
+.charge-row dt { font-weight: 650; }
+.charge-row dd { margin: 0; }
+.charge-finish { font-size: var(--fs-4); font-weight: 700; line-height: 1.2; }
+.charge-day { font-size: var(--fs-2); font-weight: 600; }
+.charge-finish.is-idle { color: var(--muted); font-size: var(--fs-3); font-weight: 400; }
+.charge-duration { color: var(--muted); font-size: var(--fs-2); }
+.charge-note { min-height: 1.5em; font-size: var(--fs-2); }
+.charge-basis { font-size: var(--fs-1); }
+.charge-note[data-kind="error"] { color: var(--bad); }
+
 /* ----- popular times ----- */
 .pt-now { min-height: 1.45em; margin-bottom: var(--s-1); line-height: 1.45; }
 .pt-live { font-weight: 700; color: var(--muted); }
@@ -676,16 +703,18 @@ h3.sub-area {
   :root { --measure: 1120px; --live-col: 400px; --col-gap: 56px; }
   .layout {
     display: grid; grid-template-columns: var(--live-col) minmax(0, 1fr); column-gap: var(--col-gap);
-    align-items: start;
+    grid-template-rows: auto 1fr; align-items: start;
   }
   /* No scroller inside the column: a column taller than the window sticks by its bottom edge
      instead (sticky.js sets --live-top), so every row is reached by scrolling the page. */
   .block.live {
+    grid-column: 1; grid-row: 1 / span 2;
     position: sticky; top: var(--live-top, calc(var(--tabs-h) + var(--s-4)));
     margin-top: var(--s-4); padding-bottom: var(--s-4);
   }
-  .analyses { min-width: 0; }
-  .analyses > .block:first-child { margin-top: var(--s-6); }
+  /* The charge field tops the right column: in the left one it pushed the sockets out of view. */
+  .charge { grid-column: 2; grid-row: 1; margin-top: var(--s-6); }
+  .analyses { grid-column: 2; grid-row: 2; min-width: 0; }
   .tabs a[href="#simdi"] { display: none; }
   .tabs-row { padding-inline: calc(var(--gutter) + var(--live-col) + var(--col-gap) - var(--s-2)) var(--gutter); }
   .site-footer .wrap { padding-left: calc(var(--gutter) + var(--live-col) + var(--col-gap)); }

@@ -28,6 +28,7 @@
     <div class="wrap">
       <div class="tabs-row">
         <a href="#simdi">Şu an</a>
+        <a href="#sarjim">Şarjım</a>
         <a href="#ne-zaman">Ne zaman</a>
         <a href="#dc" data-tab="dc" hidden>DC</a>
         <a href="#prizler">Prizler</a>
@@ -56,6 +57,18 @@
         <div class="skeleton" style="height: 22rem"></div>
       </div>
       <section class="other-area" id="other-area" data-live="other" hidden></section>
+    </section>
+
+    <section id="sarjim" class="block charge" aria-labelledby="sarjim-title">
+      <h2 id="sarjim-title"><span data-icon="busy"></span>Şarjım ne zaman dolar?</h2>
+      <div class="charge-ask">
+        <label for="sarj-yuzde">Şu anki şarjın</label>
+        <span class="charge-field"><span aria-hidden="true">%</span><input id="sarj-yuzde" data-charge="input" type="text" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="örn. 40" aria-describedby="sarj-not" disabled></span>
+      </div>
+      <div data-charge="results" aria-busy="true"><div class="skeleton" style="height: 6.5rem"></div></div>
+      <p class="charge-note" data-charge="note">&nbsp;</p>
+      <p class="quiet charge-basis" id="sarj-not" data-charge="basis">&nbsp;</p>
+      <p class="visually-hidden" role="status" data-charge="status"></p>
       <details class="fee disclosure">
         <summary class="disclose-row">
           <span data-icon="clock" class="row-icon"></span>

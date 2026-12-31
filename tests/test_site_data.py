@@ -31,6 +31,7 @@ from synthetic import REST, office_states
 from ecobox import cli, site_data
 from ecobox.clock import LOCAL_TZ
 from ecobox.config import Config
+from ecobox.estimate import ChargeEstimator, EnergyCurve
 from ecobox.insights import Thresholds
 from ecobox.ranking import by_free_share
 from ecobox.snapshot import INDEX_FILE, append_snapshot
@@ -49,13 +50,17 @@ NOW = datetime(2026, 11, 3, 20, tzinfo=LOCAL_TZ).astimezone(UTC)
 BASE_URL = "https://raw.example.test/owner/repo/data/snapshots"
 
 PRIMARY_TERMS = Config.primary_terms
+ESTIMATOR = ChargeEstimator(
+    Config.car_charge_kw, EnergyCurve(Config.kwh_per_percent, Config.top_band_start_pct,
+                                      Config.top_band_kwh_per_percent),
+    price_includes_vat=True, top_band_time_factor=Config.top_band_time_factor)
 SECONDARY_IDS = {connector_id(name) for name in (
     "Hacettepe 3. Arge Otopark - 1", "Hacettepe 3. Arge Otopark - 2",
     "Hacettepe 3. Arge Otopark - 3", "Hacettepe-Arge")}
 
 TOP_KEYS = {"schema", "generated_at", "timezone", "scope", "snapshot_base_url",
             "newest_snapshot", "window", "coverage", "thresholds", "state_labels",
-            "weekday_labels", "states", "groups", "sockets", "areas", "sites", "dc"}
+            "weekday_labels", "states", "groups", "sockets", "areas", "sites", "dc", "charge"}
 DC_KEYS = {"label", "sockets", "power_kw", "coverage", "findings", "missing", "heatmap",
            "durations", "plug_in", "unplug"}
 AREA_KEYS = {"key", "label", "sockets", "coverage", "findings", "missing", "heatmap", "ranking",
@@ -108,7 +113,7 @@ def station_api() -> FakeApi:
 def build(directory: Path, storage: Storage, primary_terms: tuple[str, ...] = PRIMARY_TERMS
           ) -> dict:
     builder = site_data.SiteDataBuilder(station_api(), storage, FakeClock(NOW), HACETTEPE_TERMS,
-                                        POLL_S, GAP_S, primary_terms=primary_terms)
+                                        POLL_S, GAP_S, ESTIMATOR, primary_terms=primary_terms)
     return builder.build(directory, BASE_URL)
 
 
@@ -385,7 +390,7 @@ class DcTest(SiteDataCase):
         storage = Storage(":memory:")
         self.addCleanup(storage.close)
         builder = site_data.SiteDataBuilder(station_api(), storage, FakeClock(NOW),
-                                            ("hacettepe ego",), POLL_S, GAP_S)
+                                            ("hacettepe ego",), POLL_S, GAP_S, ESTIMATOR)
         self.assertIsNone(builder.build(self.directory, BASE_URL)["dc"])
 
 
@@ -399,7 +404,7 @@ class AreaSitesFindingTest(SiteDataCase):
         storage = Storage(":memory:")
         builder = site_data.SiteDataBuilder(
             station_api(), storage, FakeClock(NOW), HACETTEPE_TERMS, POLL_S, GAP_S,
-            thresholds=replace(Thresholds(), min_site_days=0.1), primary_terms=PRIMARY_TERMS)
+            ESTIMATOR, thresholds=replace(Thresholds(), min_site_days=0.1), primary_terms=PRIMARY_TERMS)
         cls.told = builder.build(cls.directory, BASE_URL)
         storage.close()
 
@@ -502,6 +507,24 @@ class PrimaryTermsConfigTest(unittest.TestCase):
         self.assertEqual(Config.load(missing, {"ECOBOX_PRIMARY_TERMS": " ego , F Blok"})
                          .primary_terms, ("ego", "F Blok"))
         self.assertEqual(Config.load(missing, {"ECOBOX_PRIMARY_TERMS": ""}).primary_terms, ())
+
+
+class ChargeTest(SiteDataCase):
+    def test_differences_are_the_bots_durations_below_across_and_above_the_knee(self):
+        charge = self.data["charge"]
+        self.assertEqual(set(charge), {"power_kw", "minutes_from_empty"})
+        self.assertEqual(charge["power_kw"], Config.car_charge_kw)
+        minutes = charge["minutes_from_empty"]
+        self.assertEqual(len(minutes), 101)
+        for start, target in ((0, 80), (20, 80), (40, 100), (83, 100), (84, 100), (90, 100)):
+            bot = ESTIMATOR.estimate(start, target, NOW, 22, None).duration
+            self.assertAlmostEqual(minutes[target] - minutes[start], bot.total_seconds() / 60,
+                                   delta=0.02)
+
+    def test_a_measured_session_ends_within_five_minutes(self):
+        # README, 2026-11-13: 32 % at 14:09, 100 % at 20:19.
+        minutes = self.data["charge"]["minutes_from_empty"]
+        self.assertAlmostEqual(minutes[100] - minutes[32], 6 * 60 + 10, delta=5)
 
 
 class CliTest(SiteDataCase):

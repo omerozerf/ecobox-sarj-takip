@@ -41,6 +41,14 @@ export function ago(ms) {
 
 export const clock = (ms) => clockFormat.format(ms);
 export const stamp = (ms) => `${dayFormat.format(ms)} ${clock(ms)}`;
+const dateKey = new Intl.DateTimeFormat('en-CA', { timeZone: TZ });
+const calendarDay = (ms) => Date.parse(dateKey.format(ms)) / 86_400_000;
+
+/** The day of a moment seen from `now`, in Europe/Istanbul: '' today, "yarın", "dün", else "3 Oca". */
+export function dayWord(ms, now) {
+  const days = calendarDay(ms) - calendarDay(now);
+  return { 0: '', 1: 'yarın', '-1': 'dün' }[days] ?? dayFormat.format(ms);
+}
 export const hourLabel = (hour) => `${String(hour).padStart(2, '0')}:00`;
 
 /** Local weekday (0 = Monday) and hour of a moment, in Europe/Istanbul. */

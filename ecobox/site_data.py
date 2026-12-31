@@ -113,6 +113,11 @@ connectors get an analysis of their own (`dc`), with the engine rules that hold 
                         connector was free. Findings come from `DC_RULES`: free hours
                         (weekday and weekend apart), stay time, plug-in/unplug hours,
                         reliability, week change.
+    charge              the bot's `tahmin` for the page's own charge field (added after schema
+                        2 was published, like `dc`): {power_kw, minutes_from_empty}
+                        power_kw: the charging power it assumes; minutes_from_empty[p] is the
+                        time from 0 to p percent (101 entries), so charging from a to b takes
+                        `minutes_from_empty[b] - minutes_from_empty[a]`
 """
 
 import json
@@ -125,6 +130,7 @@ from ecobox import texts
 from ecobox.api import EcoboxApi
 from ecobox.charts.book import MIN_SITE_SOCKETS
 from ecobox.clock import LOCAL_TZ, Clock, to_db
+from ecobox.estimate import ChargeEstimator
 from ecobox.importer import ImportResult, SnapshotImporter
 from ecobox.insights import (DEFAULT_RULES, WEEKDAYS, WEEKEND, InsightContext, InsightEngine,
                              Analysis, Missing, Rule, SiteComparison, Thresholds, arrivals_departures,
@@ -245,6 +251,15 @@ def coverage(history: History, sockets: int, ac_sockets: int | None = None) -> d
             "observed_days": _amount(cov.days), "dates": cov.dates,
             "ac_sockets": len(history.entries) if ac_sockets is None else ac_sockets,
             "sockets": sockets}
+
+
+def charge(estimator: ChargeEstimator, now: datetime) -> dict[str, Any]:
+    """The estimator read out at every whole percent, so the page only has to subtract. No
+    connector power: the car is the limit on every AC socket of the scope."""
+    steps = [estimator.estimate(0, p, now, None, None) for p in range(1, 101)]
+    return {"power_kw": steps[-1].effective_kw,
+            "minutes_from_empty": [0.0] + [_amount(e.duration.total_seconds() / 60)
+                                           for e in steps]}
 
 
 def figures(analysis: Analysis, history: History, cover: dict[str, Any]) -> dict[str, Any]:
@@ -395,7 +410,7 @@ class SiteDataBuilder:
 
     def __init__(self, api: EcoboxApi, storage: Storage, clock: Clock,
                  scope_terms: tuple[str, ...], poll_interval_s: float, gap_threshold_s: float,
-                 thresholds: Thresholds = Thresholds(), primary_terms: tuple[str, ...] = (),
+                 estimator: ChargeEstimator, thresholds: Thresholds = Thresholds(), primary_terms: tuple[str, ...] = (),
                  blip_max_s: float = 720.0):
         self._api = api
         self._storage = storage
@@ -403,6 +418,7 @@ class SiteDataBuilder:
         self._scope_terms = scope_terms
         self._poll_interval_s = poll_interval_s
         self._gap_threshold_s = gap_threshold_s
+        self._estimator = estimator
         self._t = thresholds
         self._primary_terms = primary_terms
         self._blip_max_s = blip_max_s
@@ -436,6 +452,7 @@ class SiteDataBuilder:
                       for a in areas],
             "sites": others.summary(whole, areas, self._t),
             "dc": self._dc(scope, statistics, now, since),
+            "charge": charge(self._estimator, now),
         }
 
     def _dc(self, scope: DisplayScope, statistics: Statistics, now: datetime,
