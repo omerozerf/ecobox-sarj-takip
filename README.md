@@ -266,8 +266,9 @@ Herkese açık sayfa: https://omerozerf.github.io/ecobox-sarj-takip/
 - **Şarjım ne zaman dolar?** Ziyaretçi şu anki yüzdesini yazar, sayfa %80 ve %100 için saati
   söyler. Süreler botun `tahmin` komutuyla aynı koddan (`ChargeEstimator`) gelir ve `data.json`
   içindeki `charge` tablosuna yazılır; tarayıcı yalnızca iki değeri çıkarıp yazma anına ekler.
-  Saat yazma anına sabitlenir, sayfa açık kaldıkça ileri kaymaz. Yazılan yüzde hiçbir yere
-  gönderilmez ya da saklanmaz.
+  Saat yazma anına sabitlenir, sayfa açık kaldıkça ileri kaymaz. Yazılan yüzde ve saati
+  yalnızca o cihazda (`localStorage`) 24 saat hatırlanır, hiçbir yere gönderilmez; alan
+  silinince unutulur.
 - **Canlı durum** tarayıcıda doğrudan `data` dalındaki günün dosyasından okunur ve üç dakikada
   bir yenilenir. GitHub'ın önbelleği yüzünden birkaç dakika gecikebilir; sayfa okumanın yaşını
   gösterir ve 15 dakikadan eskiyse "son bilinen durum" der.

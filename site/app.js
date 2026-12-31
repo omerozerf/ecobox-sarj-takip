@@ -1,6 +1,7 @@
 // Entry point: load data.json, fill every section, then keep the live answer fresh.
 
 import { areaModel } from './areas.js';
+import { ChargeMemory, deviceStorage } from './charge-memory.js';
 import { renderCharge } from './charge-view.js';
 import { renderDc } from './dc.js';
 import { empty, h, put } from './dom.js';
@@ -56,7 +57,7 @@ function renderHistory(data) {
   const parts = { popular: null, weekly: null, area: 'primary' };
   const sections = [
     ['#sarjim', '[data-charge=results]', (el) => {
-      const charge = renderCharge(el, data.charge);
+      const charge = renderCharge(el, data.charge, new ChargeMemory(deviceStorage()));
       setInterval(() => charge.render(), TICK_MS);
     }],
     ['#ne-zaman', '[data-pt=chart]', (el) => {

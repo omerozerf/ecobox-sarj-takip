@@ -1,5 +1,5 @@
 // "Şarjım ne zaman dolar?": one field, one row per target. The estimate is tied to the moment
-// the percent was typed, so it does not drift later while the page stays open.
+// the percent was typed, so it does not drift later while the page stays open or is reloaded.
 
 import { detail, finishTimes, INVALID, minutesPerPercent, moment, parsePercent, REACHED, spoken, TARGETS } from './charge.js';
 import { h, put } from './dom.js';
@@ -19,11 +19,12 @@ function finishCell(finishAt, now) {
     day ? h('span', { class: 'charge-day', text: `${day} ` }) : null, clock(finishAt));
 }
 
-/** Wires the field; returns {render(now)} so the day words can follow midnight. */
-export function renderCharge(root, charge) {
+/** Wires the field, filled from `memory` when it kept an entry; returns {render(now)} so the day words can follow midnight. */
+export function renderCharge(root, charge, memory) {
   const part = (name) => root.querySelector(`[data-charge=${name}]`);
   const [input, results, note, basis, status] = ['input', 'results', 'note', 'basis', 'status'].map(part);
-  let entry = { percent: null, at: null };
+  const kept = memory.load(Date.now());
+  let entry = kept ?? { percent: null, at: null };
   let speaking = null;
 
   function rows(now) {
@@ -50,11 +51,13 @@ export function renderCharge(root, charge) {
     const at = Date.now();
     entry = { percent: parsePercent(input.value), at };
     render(at);
+    memory.save(entry);
     clearTimeout(speaking);
     speaking = setTimeout(() => { status.textContent = spoken(charge, entry, Date.now()); }, SPEAK_AFTER_MS);
   });
   input.addEventListener('focus', () => input.select());
   basis.textContent = `Tek bir aracın AC şarj ölçümlerine göre (%1 yaklaşık ${decimal(minutesPerPercent(charge))} dk); senin aracında farklı olabilir.`;
+  if (kept) input.value = String(kept.percent);
   input.disabled = false;
   render();
   return { render };
