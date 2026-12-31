@@ -9,18 +9,18 @@ const at = Date.parse('2026-12-31T09:00:00Z');
 /** Node has no usable `localStorage` here, so this is also the blocked-browser fallback. */
 const memory = () => new ChargeMemory(deviceStorage());
 
-test('an entry comes back with the moment it was typed', () => {
+test('the typed percent comes back', () => {
   const m = memory();
   assert.equal(m.load(at), null);
-  m.save({ percent: 40, at });
-  assert.deepEqual(m.load(at + 60_000), { percent: 40, at });
-  m.save({ percent: 0, at });
-  assert.deepEqual(m.load(at), { percent: 0, at });
+  m.save(40, at);
+  assert.equal(m.load(at + 60_000), 40);
+  m.save(0, at);
+  assert.equal(m.load(at), 0);
 });
 
 test('an entry is forgotten after a day', () => {
   const m = memory();
-  m.save({ percent: 40, at });
+  m.save(40, at);
   assert.notEqual(m.load(at + KEEP_MS - 1), null);
   assert.equal(m.load(at + KEEP_MS), null);
 });
@@ -28,8 +28,8 @@ test('an entry is forgotten after a day', () => {
 test('clearing or mistyping the field forgets the last entry', () => {
   for (const percent of [null, NaN]) {
     const m = memory();
-    m.save({ percent: 40, at });
-    m.save({ percent, at });
+    m.save(40, at);
+    m.save(percent, at);
     assert.equal(m.load(at), null);
   }
 });

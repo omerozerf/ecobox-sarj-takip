@@ -59,6 +59,10 @@ function renderHistory(data) {
     ['#sarjim', '[data-charge=results]', (el) => {
       const charge = renderCharge(el, data.charge, new ChargeMemory(deviceStorage()));
       setInterval(() => charge.render(), TICK_MS);
+      // A phone stops the timer in the background; do not show the old times until the next tick.
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') charge.render();
+      });
     }],
     ['#ne-zaman', '[data-pt=chart]', (el) => {
       parts.popular = renderPopular(el, primary, { onHours: (all) => parts.weekly?.setAll(all) });

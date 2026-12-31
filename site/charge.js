@@ -28,17 +28,17 @@ export function finishTimes(charge, percent, at, targets = TARGETS) {
   });
 }
 
-/** What stands next to a finish time: how long it takes, until that time has passed. */
-export const detail = (finish, now) => (finish.finishAt <= now ? 'dolmuş olmalı' : `${minutes(finish.minutes)} sürer`);
+/** What stands next to a finish time: how long it takes. */
+export const detail = (finish) => `${minutes(finish.minutes)} sürer`;
 
 /** "16:26", "yarın 02:09": a moment as seen from `now`. */
 export const moment = (ms, now) => [dayWord(ms, now), clock(ms)].filter(Boolean).join(' ');
 
-/** The answer as one line for a screen reader; '' for an empty field. */
-export function spoken(charge, { percent, at }, now) {
+/** The answer at `now` as one line for a screen reader; '' for an empty field. */
+export function spoken(charge, percent, now) {
   if (percent == null) return '';
   if (Number.isNaN(percent)) return INVALID;
-  return finishTimes(charge, percent, at)
+  return finishTimes(charge, percent, now)
     .map((f) => `%${f.target}: ${f.finishAt == null ? REACHED : moment(f.finishAt, now)}.`).join(' ');
 }
 
