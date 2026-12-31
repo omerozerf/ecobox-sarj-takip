@@ -44,6 +44,7 @@ jobs:
           mkdir out
           cp -R code/site/. out/
           cd code
+          python -m ecobox stamp-site --dir ../out --version "${GITHUB_SHA::12}"
           python -m ecobox site-data --snapshots ../data/snapshots --out ../out/data.json \
             --snapshot-base-url "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/data/snapshots"
       - uses: actions/upload-pages-artifact@v3

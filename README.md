@@ -274,7 +274,9 @@ Herkese açık sayfa: https://omerozerf.github.io/ecobox-sarj-takip/
 
 `site` iş akışı `main`'e her push'ta ve elle (`gh workflow run site.yml`) çalışır; ayrıca
 `collect` döngüsü onu yaklaşık saatte bir tetikler (toplayıcının push'ları iş akışı
-başlatmaz). Yerelde denemek için:
+başlatmaz). Yayın kopyasında CSS ve JS adreslerine commit kimliği eklenir (`stamp-site`): GitHub
+Pages her dosyayı 10 dakika önbelleğe aldırdığı için, eklenmezse yayından hemen sonra yeni HTML
+eski CSS ve JS ile açılabilir. Yerelde denemek için:
 
 ```bash
 git archive origin/data snapshots | tar -x -C /tmp/ecobox-site

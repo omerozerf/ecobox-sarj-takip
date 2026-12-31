@@ -7,7 +7,7 @@ from dataclasses import dataclass, replace
 from datetime import time, timedelta
 from pathlib import Path
 
-from ecobox import site_data, texts
+from ecobox import site_data, site_stamp, texts
 from ecobox.api import HttpEcoboxApi
 from ecobox.bot import TelegramBot, TelegramOutbox
 from ecobox.charts import ChartBook
@@ -90,6 +90,12 @@ def build_parser() -> argparse.ArgumentParser:
     site.add_argument("--out", required=True, help="yazılacak data.json")
     site.add_argument("--snapshot-base-url", required=True,
                       help="sayfanın canlı durumu okuyacağı adres; olduğu gibi yazılır")
+
+    stamp = sub.add_parser(
+        "stamp-site",
+        help="sitenin yayın kopyasında CSS ve JS adreslerine sürüm ekle (.env ve veritabanı gerekmez)")
+    stamp.add_argument("--dir", required=True, help="site/ dosyalarının kopyalandığı klasör")
+    stamp.add_argument("--version", required=True, help="yayının sürümü, ör. commit kimliği")
     return parser
 
 
@@ -98,8 +104,9 @@ def main(argv: list[str] | None = None) -> int:
     config = Config.load()
     logging.basicConfig(level=config.log_level,
                         format="%(asctime)s %(levelname)s %(threadName)s %(name)s: %(message)s")
-    # site-data builds its history from scratch and never touches the local database.
-    in_memory = (args.command == "poll-once" and args.no_store) or args.command == "site-data"
+    # The site commands work on files alone and never touch the local database.
+    in_memory = ((args.command == "poll-once" and args.no_store)
+                 or args.command in ("site-data", "stamp-site"))
     storage = Storage(":memory:" if in_memory else config.db_path)
     try:
         return COMMANDS[args.command](args, config, storage)
@@ -339,6 +346,11 @@ def cmd_site_data(args, config: Config, storage: Storage) -> int:
     return 0
 
 
+def cmd_stamp_site(args, config: Config, storage: Storage) -> int:
+    site_stamp.stamp(Path(args.dir), args.version)
+    return 0
+
+
 COMMANDS = {
     "run": cmd_run,
     "poll-once": cmd_poll_once,
@@ -349,6 +361,7 @@ COMMANDS = {
     "charts": cmd_charts,
     "import-snapshots": cmd_import_snapshots,
     "site-data": cmd_site_data,
+    "stamp-site": cmd_stamp_site,
 }
 
 
