@@ -51,15 +51,15 @@ class Config:
     slack_user_id: str | None = None
     slack_channel_name: str = "ecobox-sarj"
     slack_poll_interval_s: float = 3.0
-    car_charge_kw: float = 10.6
-    """Effective charging power for the time estimate, fitted to the measured sessions in the
-    README (5.33 min per percent at 0.94 kWh/%); the energy and the cost still use the curve."""
-    kwh_per_percent: float = 0.94
+    car_charge_kw: float = 10.66
+    """Mean power of the car's ten AC sessions in the Ecobox app (10.47 to 10.82). It and
+    `kwh_per_percent` set the time together (5.40 min per percent): do not change one alone."""
+    kwh_per_percent: float = 0.96
     top_band_start_pct: float = 84.0
-    top_band_kwh_per_percent: float = 1.10
-    top_band_time_factor: float = 1.08
-    """How much longer a percent above the knee takes than one below it, fitted to the
-    measured sessions in the README (1.15 on 2026-11-13, about 1.02 on 2026-11-24)."""
+    top_band_kwh_per_percent: float = 1.02
+    top_band_time_factor: float = 1.03
+    """How much longer a percent above the knee takes than one below it, fitted together with
+    the two above to the percent readings in the README."""
     price_includes_vat: bool = True
     idle_fee_per_minute: float = 2.0
     """Ecobox's fee for standing at the socket after the charge; 0 leaves it out of replies."""

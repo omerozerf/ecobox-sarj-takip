@@ -7,6 +7,7 @@ from helpers import (EGO, F_BLOK_2, POLL_S, FakeTelegram, World, display_scope, 
 
 from ecobox.bot import TelegramBot, TelegramOutbox
 from ecobox.commands import TELEGRAM, Conversation
+from ecobox.config import Config
 from ecobox.estimate import ChargeEstimator, EnergyCurve
 from ecobox.models import Tariff
 from ecobox.notifier import SubscriptionNotifier
@@ -272,6 +273,24 @@ class BotTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MeasuredSessionsTest(unittest.TestCase):
+    """The default settings reproduce the sessions in the README, from start to end."""
+
+    # start %, last %, then minutes and kWh on the receipt
+    SESSIONS = ((32, 100, 370.6, 66.26), (18, 86, 371.5, 66.78), (22, 100, 421.8, 75.27))
+
+    def test_time_and_energy_of_every_measured_session(self):
+        curve = EnergyCurve(Config.kwh_per_percent, Config.top_band_start_pct,
+                            Config.top_band_kwh_per_percent)
+        estimator = ChargeEstimator(Config.car_charge_kw, curve, True, None,
+                                    Config.top_band_time_factor)
+        for start, last, minutes, kwh in self.SESSIONS:
+            with self.subTest(start=start, last=last):
+                e = estimator.estimate(start, last, datetime(2026, 12, 31, tzinfo=UTC), 22, None)
+                self.assertAlmostEqual(e.duration.total_seconds() / 60, minutes, delta=5)
+                self.assertAlmostEqual(e.energy_kwh, kwh, delta=1.5)
 
 
 class TopBandTimeTest(unittest.TestCase):

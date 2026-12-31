@@ -334,27 +334,34 @@ User-Agent. Aralığı kısaltmayın.
 ## Şarj tahmini
 
 Tahmin, ölçülen oturumlara oturtulmuş iki sayıyla çalışır: batarya yüzdesi başına istasyondan
-**0,94 kWh** (%84'ün üstünde 1,10 kWh) ve süre için **10,6 kW** etkin güç; ikisi birlikte
-%84'e kadar yüzde başına ~5,3 dakika (≈ saatte %11) eder. Enerji ve ücret eğriden, süre etkin
-güçten hesaplanır; hepsi `.env`'de değiştirilebilir. Ücret, prizin güncel tarifesindeki
+**0,96 kWh** (%84'ün üstünde 1,02 kWh) ve **10,66 kW** güç; ikisi birlikte %84'e kadar yüzde
+başına ~5,4 dakika (≈ saatte %11) eder. Güç, Ecobox uygulamasındaki on AC şarjın ortalamasıdır
+(10,47–10,82 kW). Süreyi iki sayı birlikte belirler, yalnızca birini değiştirmek tahmini bozar.
+Hepsi `.env`'de değiştirilebilir. Ücret, prizin güncel tarifesindeki
 `energyPrice` ile hesaplanır ve KDV dahil kabul edilir (`PRICE_INCLUDES_VAT`).
 
 ### Ölçülen oturumlar
 
-Yeni bir oturumda Trumore'dan birkaç yüzde/saat okuması alınırsa buraya eklenir ve etkin güç
-yeniden oturtulur. Takma ve çekme saatleri kaydediciden okunur.
+Yeni bir oturumda Trumore'dan birkaç yüzde/saat okuması alınırsa buraya eklenir ve sayılar
+birlikte yeniden oturtulur. Takma ve çekme saatleri kaydediciden okunur.
 
 | Tarih | Priz | Okumalar (yerel saat) | %84'e kadar dk / % | Not |
 |---|---|---|---|---|
 | 2026-11-13 | Ego 4 | %32 14:09 · %84 18:43 · %100 20:19 | 5,27 | fiş: 66,26 kWh (48,72 kWh %84'e kadar), ort. 10,73 kW |
-| 2026-11-20 | Ego 2 | takma 10:13 (%18) · %78 15:37 · %80 15:53'ten önce · %86 16:25'te çekildi | 5,38 | tahmin %80 için 15:41 demişti; gerçek ~15:48 |
-| 2026-11-24 | Ego 4 | takma 14:27 (%22) · %37 15:42 · %42 16:11 · %52 17:06 · %70 18:46 · %72 18:57 · %76 19:15 · %100 21:27 · çekme 21:29 | 5,33 | %84 üstü ~5,45 dk/%; tahmin %100 için 21:40–21:44 demişti |
+| 2026-11-20 | Ego 2 | takma 10:13 (%18) · %78 15:37 · %80 15:53'ten önce · %86 16:25'te çekildi | 5,38 | fiş: 66,78 kWh, ort. 10,79 kW; tahmin %80 için 15:41 demişti, gerçek ~15:48 |
+| 2026-11-24 | Ego 4 | takma 14:27 (%22) · %37 15:42 · %42 16:11 · %52 17:06 · %70 18:46 · %72 18:57 · %76 19:15 · %100 21:27 · çekme 21:29 | 5,33 | fiş: 75,27 kWh, ort. 10,71 kW; %84 üstü ~5,45 dk/%; tahmin %100 için 21:40–21:44 demişti |
 
-%84'e kadar üç oturum da 5,27–5,38 dk/% arasında; ortalama 5,33 (10,6 kW ile 0,94 kWh/%).
-%84'ün üstünde süre enerjiden ayrı hesaplanır: bir puan, altındakinden `TOP_BAND_TIME_FACTOR`
-(1,08) kat uzun sürer. Bu iki oturumun ortalaması: 13 Kasım'da 1,15, 24 Kasım'da yaklaşık 1,02.
-Sayaçtaki 1,10 kWh/% yalnızca ücreti belirler; süreyi ona bağlamak 24 Kasım'da %100'ü 13–17
-dakika geç söyletti. Bu ayarla ölçülen her oturumun bitişi ±5 dakika içinde kalıyor.
+31 Aralık 2026'da yeniden oturtuldu. Önceki ayar (10,6 kW, 0,94 kWh/%, üst bant 1,10 ve 1,08) bu
+okumalarda ortalama 2 dakika kadar erken söylüyor, 20 Kasım'ı 8-9 dakika kaçırıyordu; o oturumun
+fişi yüzde başına enerjinin düşük kaldığını gösterdi. Aralarında en az 20 puan olan okuma
+çiftlerinde tipik sapma (RMS) yaklaşık 4,7 dakikadan 3 dakikaya indi, en büyüğü 7 dakika. Gücü tek
+başına 10,66 yapmak ise sapmayı yaklaşık 5,5 dakikaya çıkarırdı.
+
+%84'ün üstünde bir puan, altındakinden `TOP_BAND_TIME_FACTOR` (1,03) kat uzun sürer; bu, sayaçtaki
+enerjiden ayrı tutulur (1,02 kWh/% yalnızca enerjiyi ve ücreti belirler). Üç oturumun da baştan
+sona süresi ±5 dakika, enerjisi ±1,5 kWh içinde kalıyor. Bant içindeki dağılım daha belirsizdir:
+13 Kasım'da %84-100 arası 17,5 kWh ölçülmüştü, bu ayar 16,3 der. Yüzdesi bilinen yalnızca üç
+oturum var ve okumaların çoğu 24 Kasım'dan; yeni okumalar eklendikçe sayılar yine değişebilir.
 
 Tahmin ayrıca aracın en geç ne zaman çekilmesi gerektiğini söyler. Kural Ecobox'ın 12.03.2025
 tarihli uygulama duyurusundan: şarj bittikten sonra 30 dakika tolerans, aşılırsa bitiş anından

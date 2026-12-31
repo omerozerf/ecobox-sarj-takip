@@ -27,8 +27,9 @@ class ChargeEstimate:
 class EnergyCurve:
     """Station energy per displayed battery percent, with a costlier top band.
 
-    Measured on 2026-11-13 (32 % -> 100 %, 66.26 kWh): 0.94 kWh/% up to 84 %, 1.10 kWh/% above,
-    at constant power. Where inside 84-100 the rate really changes was not observed.
+    Fitted to the metered totals of the three sessions with known percents (README): 0.96 kWh/%
+    up to 84 %, 1.02 kWh/% above, at constant power. Where inside 84-100 the rate really changes
+    was not observed.
     """
     kwh_per_percent: float
     top_band_start_pct: float
